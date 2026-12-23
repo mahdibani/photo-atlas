@@ -24,11 +24,19 @@ flowchart LR
 
 | Service | API | Role |
 |---|---|---|
+| `frontend` | Web page | Login, galleries, places and similar photos |
 | `location-service` | gRPC | Turns a text such as "Paris, France" into a city, a country and a continent, with an offline dataset |
 | `analytics-service` | REST | Statistics by place, and groups of photos with similar descriptions |
 | `photographer-service` | REST | Photographer profiles |
 | `photo-service` | REST | Photos and their attributes |
 | `tags-service` | gRPC | Tags of a photo |
+
+## Security
+
+- **Keycloak** manages the accounts and the passwords. The page uses the authorization code flow with PKCE.
+- **The gateway (APISIX)** checks the token of each API call: signature, expiry and audience. It then tells the services who the user is, and removes this header when a client tries to send it.
+- **The services** check what the user may do: only the owner of a gallery can change it.
+- The administration console of Keycloak is not reachable through the gateway.
 
 ## Run locally
 
@@ -36,14 +44,26 @@ With Docker:
 
 ```bash
 docker compose up -d --build --wait
-sh scripts/smoke-test.sh   # checks that the services work together
-docker compose down        # add -v to delete the photos too
 ```
 
-| Service | Documentation |
-|---|---|
-| `photographer-service` | http://localhost:8001/docs |
-| `photo-service` | http://localhost:8002/docs |
-| `analytics-service` | http://localhost:8003/docs |
+Open http://localhost:8088 and create an account. No real email address is needed: nothing is sent.
 
-Another port: `ANALYTICS_PORT=8013 docker compose up -d`. There is no gateway or login in this mode, so the ports are open on your computer only.
+```bash
+docker compose down   # add -v to delete the accounts and the photos too
+```
+
+If a port is already used, choose another one with the variables `GATEWAY_PORT`, `PHOTOGRAPHER_PORT`, `PHOTO_PORT` or `ANALYTICS_PORT`.
+
+The documentation of the APIs is on http://localhost:8001/docs (photographers), http://localhost:8002/docs (photos) and http://localhost:8003/docs (statistics). These ports skip the gateway and are open on your computer only.
+
+## Tests
+
+Each service has its own tests, described in its folder. Two more tests use the whole application:
+
+```bash
+sh scripts/smoke-test.sh          # the services together, without the gateway
+
+pip install -r tests/e2e/requirements.txt
+playwright install chromium
+pytest tests/e2e                  # two users in a real browser
+```
