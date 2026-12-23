@@ -1,0 +1,21 @@
+syntax = "proto3";
+
+package tags.v1;
+
+option go_package = "tags-service/tagspb";
+
+// Describes an image with a few words.
+service Tagger {
+  // INVALID_ARGUMENT if the file is not a JPEG or PNG image, or is too large.
+  rpc TagImage(TagImageRequest) returns (TagImageResponse);
+}
+
+message TagImageRequest {
+  // Content of a JPEG or PNG file, at most 10 MB.
+  bytes image = 1;
+}
+
+message TagImageResponse {
+  // For example: "landscape", "bright", "blue".
+  repeated string tags = 1;
+}

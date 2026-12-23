@@ -1,0 +1,15 @@
+fastapi==0.115.10
+uvicorn[standard]==0.34.0
+pydantic==2.10.5
+python-multipart==0.0.20
+
+# MongoDB, with async support
+pymongo==4.13.2
+
+# Image validation
+pillow==11.2.1
+
+# Clients of the other services
+httpx==0.28.1
+grpcio==1.71.0
+protobuf==5.29.4
