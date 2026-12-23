@@ -5,6 +5,10 @@ __pycache__/
 .pytest_cache/
 .coverage
 
+# Generated from the .proto files
+*_pb2.py
+*_pb2_grpc.py
+
 # OpenTofu (.terraform.lock.hcl is committed on purpose)
 .terraform/
 *.tfstate

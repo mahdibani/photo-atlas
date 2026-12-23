@@ -1,0 +1,74 @@
+syntax = "proto3";
+
+package location.v1;
+
+// Classifies raw geographic location strings into structured
+// city, country, and continent information.
+service LocationClassifier {
+  // Classifies a batch of location strings.
+  // Returns one result per input, preserving input order.
+  // Individual ambiguous or unresolved locations do not fail the RPC.
+  rpc ClassifyLocations(ClassifyLocationsRequest)
+      returns (ClassifyLocationsResponse);
+
+  // Reports whether the service is ready to classify locations.
+  rpc CheckHealth(HealthCheckRequest)
+      returns (HealthCheckResponse);
+}
+
+// Request containing the location strings to classify.
+message ClassifyLocationsRequest {
+  // Raw location strings, for example "Paris, France".
+  // The request supports at most 1000 locations.
+  // Each string must be at most 256 UTF-8 bytes.
+  repeated string locations = 1;
+}
+
+// Response containing classifications in the same order as the request.
+message ClassifyLocationsResponse {
+  // One classification result for every input location.
+  repeated LocationClassification results = 1;
+}
+
+// Structured geographic information for one input location.
+message LocationClassification {
+  // Original input string, unchanged.
+  string original = 1;
+
+  // Identified city, or empty if unavailable.
+  string city = 2;
+
+  // Identified country, or empty if unavailable.
+  string country = 3;
+
+  // Identified continent, or empty if unavailable.
+  string continent = 4;
+
+  // Indicates whether the location was classified successfully.
+  ClassificationStatus status = 5;
+}
+
+// Outcome of classifying an individual location.
+enum ClassificationStatus {
+  // Default protobuf value; must not represent a successful classification.
+  CLASSIFICATION_STATUS_UNSPECIFIED = 0;
+
+  // The location was identified sufficiently to populate geographic fields.
+  CLASSIFIED = 1;
+
+  // Multiple plausible locations remain and cannot be distinguished reliably.
+  AMBIGUOUS = 2;
+
+  // No suitable geographic match was found.
+  UNRESOLVED = 3;
+}
+
+// Empty request for the health check.
+message HealthCheckRequest {}
+
+// Readiness status of the service.
+message HealthCheckResponse {
+  // True if the service can accept classification requests
+  // and its required geographic lookup resource is available.
+  bool ready = 1;
+}
