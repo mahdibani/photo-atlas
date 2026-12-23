@@ -1,0 +1,6 @@
+# gRPC
+grpcio==1.60.1
+grpcio-tools==1.60.1
+
+# Offline GeoNames dataset (countries, cities > 15,000 inhabitants)
+geonamescache==2.0.0
