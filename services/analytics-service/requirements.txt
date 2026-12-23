@@ -1,0 +1,16 @@
+# FastAPI and server
+fastapi==0.115.10
+uvicorn[standard]==0.34.0
+pydantic==2.10.5
+
+# HTTP client (photographer and photo services)
+httpx==0.28.1
+
+# gRPC client (location-service)
+grpcio==1.60.1
+grpcio-tools==1.60.1
+
+# Text embeddings for semantic grouping (small static model, no PyTorch)
+model2vec==0.6.0
+# model2vec 0.6.0 does not work with tokenizers 1.0
+tokenizers==0.22.1
