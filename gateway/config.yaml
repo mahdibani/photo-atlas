@@ -1,0 +1,5 @@
+# APISIX without a database: the routes are read from apisix.yaml.
+deployment:
+  role: data_plane
+  role_data_plane:
+    config_provider: yaml

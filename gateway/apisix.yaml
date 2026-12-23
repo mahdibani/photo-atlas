@@ -1,0 +1,56 @@
+# The gateway: the only door to the application.
+#
+# /api/...   needs a valid token. The gateway checks it, then tells the services
+#            who the user is, in the header X-Userinfo. It removes this header
+#            when a client sends it.
+# /auth/...  Keycloak: only the login pages, not the administration console.
+# the rest   the web page.
+
+plugin_configs:
+  - id: login-required
+    plugins:
+      openid-connect:
+        discovery: http://keycloak:8080/auth/realms/photo-atlas/.well-known/openid-configuration
+        client_id: photo-atlas-api
+        bearer_only: true # answer 401, do not redirect to the login page
+        use_jwks: true # check the signature with the public keys of Keycloak
+        token_signing_alg_values_expected: RS256
+        set_userinfo_header: true
+        set_access_token_header: false # the services do not need the token
+        set_id_token_header: false
+        claim_validator:
+          audience:
+            required: true
+            match_with_client_id: true # refuse tokens made for another application
+      client-control:
+        max_body_size: 11534336 # 11 MB: a photo of 10 MB, plus the form around it
+
+routes:
+  - id: photographers
+    uris: [/api/photographers, /api/photographers/*]
+    plugin_config_id: login-required
+    plugins:
+      proxy-rewrite: { regex_uri: ["^/api/(.*)", "/$1"] }
+    upstream: { type: roundrobin, nodes: { "photographer:8000": 1 } }
+
+  - id: photos
+    uris: [/api/gallery/*, /api/photo/*]
+    plugin_config_id: login-required
+    plugins:
+      proxy-rewrite: { regex_uri: ["^/api/(.*)", "/$1"] }
+    upstream: { type: roundrobin, nodes: { "photo:8000": 1 } }
+
+  - id: analytics
+    uri: /api/v1/*
+    plugin_config_id: login-required
+    upstream: { type: roundrobin, nodes: { "analytics:8000": 1 } }
+
+  - id: login
+    uris: [/auth/realms/photo-atlas/*, /auth/resources/*]
+    upstream: { type: roundrobin, nodes: { "keycloak:8080": 1 } }
+
+  - id: page
+    uri: /*
+    priority: -1 # only if no other route matches
+    upstream: { type: roundrobin, nodes: { "frontend:8080": 1 } }
+#END
