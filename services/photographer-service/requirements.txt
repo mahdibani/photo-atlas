@@ -1,0 +1,6 @@
+fastapi==0.115.10
+uvicorn[standard]==0.34.0
+pydantic==2.10.5
+
+# MongoDB, with async support
+pymongo==4.13.2
