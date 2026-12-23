@@ -46,6 +46,7 @@ services:
 
   frontend:
     build: services/frontend
+    image: ${REGISTRY:-photo-atlas}/frontend:${VERSION:-dev}
 
   mongo:
     image: mongo:7.0
@@ -60,12 +61,14 @@ services:
 
   photographer:
     build: services/photographer-service
+    image: ${REGISTRY:-photo-atlas}/photographer:${VERSION:-dev}
     ports: ["127.0.0.1:${PHOTOGRAPHER_PORT:-8001}:8000"]
     depends_on:
       mongo: { condition: service_healthy }
 
   photo:
     build: services/photo-service
+    image: ${REGISTRY:-photo-atlas}/photo:${VERSION:-dev}
     ports: ["127.0.0.1:${PHOTO_PORT:-8002}:8000"]
     depends_on:
       mongo: { condition: service_healthy }
@@ -74,12 +77,15 @@ services:
 
   tags:
     build: services/tags-service
+    image: ${REGISTRY:-photo-atlas}/tags:${VERSION:-dev}
 
   location:
     build: services/location-service
+    image: ${REGISTRY:-photo-atlas}/location:${VERSION:-dev}
 
   analytics:
     build: services/analytics-service
+    image: ${REGISTRY:-photo-atlas}/analytics:${VERSION:-dev}
     ports: ["127.0.0.1:${ANALYTICS_PORT:-8003}:8000"]
     depends_on:
       photographer: { condition: service_healthy }
