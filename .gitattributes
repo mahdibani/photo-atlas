@@ -1,0 +1,4 @@
+# Linux line endings everywhere: shell scripts must also run in containers
+* text=auto eol=lf
+*.jpg binary
+*.png binary
