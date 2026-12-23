@@ -1,0 +1,9 @@
+# Production dependencies
+-r requirements.txt
+
+# Testing dependencies
+pytest==8.3.4
+pytest-asyncio==0.24.0
+
+# Needed by the integration test that starts the real location-service
+geonamescache==2.0.0
