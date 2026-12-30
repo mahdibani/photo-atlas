@@ -10,8 +10,10 @@
     # SHA-256 of the installation script of this version. The script then checks k3s itself.
     k3s_installer_sha256: "ed01f89fd977bf20ac1516bbebf8370bf3ddbaa55dac8aba610956a4c78cc00b"
 
-    # The server stops every day at this time, Paris time, to save credit. "" = never.
+    # To save credit, the server stops every day at this time (Paris), and also when it
+    # has been on for this long. "" for stop_at = it never stops by itself.
     stop_at: "23:00"
+    stop_after: 4h
 
   tasks:
     - name: Install the security updates
@@ -103,6 +105,9 @@
           [Service]
           Type=oneshot
           ExecStart=/usr/local/sbin/stop-server
+          # If Azure does not answer, try again until the server is stopped.
+          Restart=on-failure
+          RestartSec=5min
         mode: "0644"
 
     - name: Choose the time of the automatic stop
@@ -110,9 +115,10 @@
         dest: /etc/systemd/system/stop-server.timer
         content: |
           [Unit]
-          Description=Stop the server every day
+          Description=Stop the server when it has been on for too long, and every night
 
           [Timer]
+          OnBootSec={{ stop_after }}
           OnCalendar=*-*-* {{ stop_at or '23:00' }}:00 Europe/Paris
           AccuracySec=1min
 

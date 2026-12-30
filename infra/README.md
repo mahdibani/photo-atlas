@@ -9,7 +9,7 @@ One server on Azure, described as code:
 
 - **Firewall.** Only ports 80 and 443 are open to everyone. SSH is open to one address. The Kubernetes API is closed: use it through SSH.
 - **No password.** The server accepts only an SSH key.
-- **Cost.** The server stops itself every night at 23:00, Paris time (`stop_at` in the playbook). Its Azure identity may do only this. It does not start again by itself.
+- **Cost.** The server stops itself 4 hours after it starts, and at 23:00 Paris time at the latest (`stop_after` and `stop_at` in the playbook). Its Azure identity may do only this. It does not start again by itself.
 - **State.** OpenTofu writes what it created in `tofu/terraform.tfstate`. This file is on one computer and is never committed. Keep it: without it, OpenTofu does not know the server any more.
 
 ## Create the server
