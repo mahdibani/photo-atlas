@@ -8,6 +8,8 @@
 
 A photo-sharing application made of microservices, from the code to the cloud. It shows where photos were taken, and groups the ones that tell a similar story.
 
+*Academic project carried out at [IMT Atlantique](https://www.imt-atlantique.fr/en).*
+
 ![A gallery with eight photos, their places and their tags](docs/images/gallery.jpg)
 
 | Photos by country | Similar photos, in dark mode |
@@ -143,5 +145,3 @@ tests/e2e/   tests in a real browser
 scripts/     tests of the services
 docs/        API contracts and screenshots
 ```
-
-<sub>Photos in the screenshots: Isaak Dury, Johnny Lam, Linh Nguyen, Nicholas Swanson, Paul Jarvis, Vadim Sherbakov and Wojtek Witkowski, from Unsplash.</sub>
