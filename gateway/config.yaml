@@ -3,3 +3,10 @@ deployment:
   role: data_plane
   role_data_plane:
     config_provider: yaml
+
+apisix:
+  # On Kubernetes, Caddy is in front of APISIX: believe what it says about the visitor.
+  trusted_addresses: [10.42.0.0/16] # the pods of k3s
+
+nginx_config:
+  worker_processes: 2 # the default is one per processor, and each one uses memory

@@ -1,0 +1,35 @@
+# The application on Kubernetes. The routes of the gateway and the Keycloak realm are
+# the same files as with Docker Compose, outside this folder, so kubectl needs an option:
+#   kubectl kustomize --load-restrictor=LoadRestrictionsNone k8s
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: photo-atlas
+
+resources:
+  - namespace.yaml
+  - network.yaml
+  - databases.yaml
+  - keycloak.yaml
+  - gateway.yaml
+  - services.yaml
+
+# A change in one of these files changes its name, so the pods restart by themselves.
+configMapGenerator:
+  - name: site
+    literals: [DOMAIN=localhost] # replaced when deploying
+  - name: caddy
+    files: [Caddyfile]
+  - name: apisix
+    files: [../gateway/config.yaml, ../gateway/apisix.yaml]
+  - name: keycloak-realm
+    files: [../keycloak/realm.json]
+  - name: mongo-init
+    files: [mongo-users.sh]
+
+images: # "newTag" is replaced when deploying: the identifier of the commit
+  - { name: frontend, newName: ghcr.io/mahdibani/photo-atlas/frontend, newTag: dev }
+  - { name: photographer, newName: ghcr.io/mahdibani/photo-atlas/photographer, newTag: dev }
+  - { name: photo, newName: ghcr.io/mahdibani/photo-atlas/photo, newTag: dev }
+  - { name: tags, newName: ghcr.io/mahdibani/photo-atlas/tags, newTag: dev }
+  - { name: location, newName: ghcr.io/mahdibani/photo-atlas/location, newTag: dev }
+  - { name: analytics, newName: ghcr.io/mahdibani/photo-atlas/analytics, newTag: dev }

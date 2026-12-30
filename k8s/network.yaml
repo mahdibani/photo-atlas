@@ -1,0 +1,123 @@
+# Who may talk to whom. The services trust the header X-Userinfo, so nobody may reach
+# them without going through the gateway.
+#
+# Going out, everything is allowed except 169.254.169.254, the identity service of Azure:
+# only the server itself needs it. This is repeated for each service on purpose: k3s
+# would also apply an outgoing rule for "all pods" to incoming traffic, and allow it.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default
+spec:
+  podSelector: {} # all the pods: nothing is allowed, except as written below
+  policyTypes: [Ingress, Egress]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: caddy
+spec:
+  podSelector: { matchLabels: { app: caddy } }
+  ingress: [{ ports: [{ port: 80 }, { port: 443 }] }] # from anywhere
+  policyTypes: [Ingress, Egress]
+  egress: [{ to: [{ ipBlock: { cidr: 0.0.0.0/0, except: [169.254.169.254/32] } }] }]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: apisix
+spec:
+  podSelector: { matchLabels: { app: apisix } }
+  ingress: [{ from: [{ podSelector: { matchLabels: { app: caddy } } }] }]
+  policyTypes: [Ingress, Egress]
+  egress: [{ to: [{ ipBlock: { cidr: 0.0.0.0/0, except: [169.254.169.254/32] } }] }]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: keycloak
+spec:
+  podSelector: { matchLabels: { app: keycloak } }
+  ingress: [{ from: [{ podSelector: { matchLabels: { app: apisix } } }] }]
+  policyTypes: [Ingress, Egress]
+  egress: [{ to: [{ ipBlock: { cidr: 0.0.0.0/0, except: [169.254.169.254/32] } }] }]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: frontend
+spec:
+  podSelector: { matchLabels: { app: frontend } }
+  ingress: [{ from: [{ podSelector: { matchLabels: { app: apisix } } }] }]
+  policyTypes: [Ingress, Egress]
+  egress: [{ to: [{ ipBlock: { cidr: 0.0.0.0/0, except: [169.254.169.254/32] } }] }]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: photographer
+spec:
+  podSelector: { matchLabels: { app: photographer } }
+  ingress: [{ from: [{ podSelector: { matchLabels: { app: apisix } } }, { podSelector: { matchLabels: { app: photo } } }, { podSelector: { matchLabels: { app: analytics } } }] }]
+  policyTypes: [Ingress, Egress]
+  egress: [{ to: [{ ipBlock: { cidr: 0.0.0.0/0, except: [169.254.169.254/32] } }] }]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: photo
+spec:
+  podSelector: { matchLabels: { app: photo } }
+  ingress: [{ from: [{ podSelector: { matchLabels: { app: apisix } } }, { podSelector: { matchLabels: { app: analytics } } }] }]
+  policyTypes: [Ingress, Egress]
+  egress: [{ to: [{ ipBlock: { cidr: 0.0.0.0/0, except: [169.254.169.254/32] } }] }]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: analytics
+spec:
+  podSelector: { matchLabels: { app: analytics } }
+  ingress: [{ from: [{ podSelector: { matchLabels: { app: apisix } } }] }]
+  policyTypes: [Ingress, Egress]
+  egress: [{ to: [{ ipBlock: { cidr: 0.0.0.0/0, except: [169.254.169.254/32] } }] }]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: tags
+spec:
+  podSelector: { matchLabels: { app: tags } }
+  ingress: [{ from: [{ podSelector: { matchLabels: { app: photo } } }] }]
+  policyTypes: [Ingress, Egress]
+  egress: [{ to: [{ ipBlock: { cidr: 0.0.0.0/0, except: [169.254.169.254/32] } }] }]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: location
+spec:
+  podSelector: { matchLabels: { app: location } }
+  ingress: [{ from: [{ podSelector: { matchLabels: { app: analytics } } }] }]
+  policyTypes: [Ingress, Egress]
+  egress: [{ to: [{ ipBlock: { cidr: 0.0.0.0/0, except: [169.254.169.254/32] } }] }]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: mongo
+spec:
+  podSelector: { matchLabels: { app: mongo } }
+  ingress: [{ from: [{ podSelector: { matchLabels: { app: photographer } } }, { podSelector: { matchLabels: { app: photo } } }] }]
+  policyTypes: [Ingress, Egress]
+  egress: [{ to: [{ ipBlock: { cidr: 0.0.0.0/0, except: [169.254.169.254/32] } }] }]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: postgres
+spec:
+  podSelector: { matchLabels: { app: postgres } }
+  ingress: [{ from: [{ podSelector: { matchLabels: { app: keycloak } } }] }]
+  policyTypes: [Ingress, Egress]
+  egress: [{ to: [{ ipBlock: { cidr: 0.0.0.0/0, except: [169.254.169.254/32] } }] }]
