@@ -8,6 +8,12 @@
 
 A photo-sharing application made of microservices. It shows where photos were taken, and groups the ones that tell a similar story.
 
+**Deployed on Microsoft Azure**, on a Kubernetes cluster (k3s) with HTTPS.
+
+### 🌍 [Open the live demo](https://photo-atlas-1e364e.austriaeast.cloudapp.azure.com)
+
+The server is turned off when it is not used, to control its cost. If the page does not open, the screenshots below show the application, and you can [run it locally](#run-it-locally) with one command.
+
 *Academic project carried out at [IMT Atlantique](https://www.imt-atlantique.fr/en).*
 
 ![A gallery with eight photos, their places and their tags](docs/images/gallery.jpg)
@@ -15,8 +21,6 @@ A photo-sharing application made of microservices. It shows where photos were ta
 | Photos by country | Similar photos, in dark mode |
 |---|---|
 | ![Bar chart of the photos by country](docs/images/places.jpg) | ![Two photos of bridges at night in the same group](docs/images/similar.jpg) |
-
-> **Live demo on request.** The application runs on Azure with HTTPS. The server is started only when needed, to control its cost. To try the application at any time, [run it locally](#run-it-locally) with one command.
 
 ## Highlights
 
