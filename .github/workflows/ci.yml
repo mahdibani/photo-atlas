@@ -50,7 +50,9 @@ jobs:
           tofu validate
       - name: Check Ansible
         run: |
-          pipx run --spec ansible-core==2.20.0 ansible-playbook --syntax-check -i localhost, infra/ansible/playbook.yml
+          pipx run --spec ansible-core==2.20.0 ansible-playbook --syntax-check -i localhost, infra/ansible/playbook.yml infra/ansible/deploy.yml
+      - name: Check the Kubernetes files
+        run: kubectl kustomize --load-restrictor=LoadRestrictionsNone k8s > /dev/null
 
   application:
     name: Test the application and publish
