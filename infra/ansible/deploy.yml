@@ -1,0 +1,98 @@
+# Puts a version of the application on the server. By default: the last commit of
+# origin/main. Another one: -e version=COMMIT
+- name: Deploy the application
+  hosts: all
+  remote_user: atlas
+  become: true
+  gather_facts: false
+
+  vars:
+    version: "{{ lookup('pipe', 'git rev-parse origin/main') }}"
+    domain: "{{ inventory_hostname }}"
+    folder: /opt/photo-atlas
+    kubectl: k3s kubectl -n photo-atlas
+
+  tasks:
+    - name: Create the folders
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: directory
+        mode: "0750"
+      loop: ["{{ folder }}", "{{ folder }}/live"]
+
+    - name: Copy the Kubernetes files
+      ansible.builtin.copy:
+        src: "{{ playbook_dir }}/../../{{ item }}"
+        dest: "{{ folder }}/"
+        mode: "0640"
+        directory_mode: "0750"
+      loop: [k8s, gateway, keycloak]
+
+    - name: Choose the domain and the version
+      ansible.builtin.copy:
+        dest: "{{ folder }}/live/kustomization.yaml"
+        content: |
+          resources: [../k8s]
+          configMapGenerator:
+            - name: site
+              namespace: photo-atlas
+              behavior: merge
+              literals: ["DOMAIN={{ domain }}"]
+          images:
+          {% for name in ['frontend', 'photographer', 'photo', 'tags', 'location', 'analytics'] %}
+            - { name: ghcr.io/mahdibani/photo-atlas/{{ name }}, newTag: "{{ version }}" }
+          {% endfor %}
+        mode: "0640"
+
+    - name: Create the namespace
+      ansible.builtin.command: k3s kubectl apply -f {{ folder }}/k8s/namespace.yaml
+      register: namespace_result
+      changed_when: "'unchanged' not in namespace_result.stdout"
+
+    # The passwords are random, exist only on the server, and never change.
+    - name: Create the passwords the first time
+      ansible.builtin.shell: |
+        set -eu
+        new() { openssl rand -hex 24; }
+        {{ kubectl }} get secret mongo >/dev/null 2>&1 || {
+          printf '%s\n' MONGO_INITDB_ROOT_USERNAME=root "MONGO_INITDB_ROOT_PASSWORD=$(new)" \
+            "PHOTOGRAPHERS_PASSWORD=$(new)" "PHOTOS_PASSWORD=$(new)" |
+            {{ kubectl }} create secret generic mongo --from-env-file=/dev/stdin
+        }
+        {{ kubectl }} get secret keycloak >/dev/null 2>&1 || {
+          printf '%s\n' "DATABASE_PASSWORD=$(new)" "ADMIN_PASSWORD=$(new)" |
+            {{ kubectl }} create secret generic keycloak --from-env-file=/dev/stdin
+        }
+      register: secrets
+      changed_when: "'created' in secrets.stdout"
+
+    - name: Apply the Kubernetes files
+      ansible.builtin.shell: |
+        set -eu
+        k3s kubectl kustomize --load-restrictor=LoadRestrictionsNone {{ folder }}/live > {{ folder }}/live.yaml
+        k3s kubectl apply -f {{ folder }}/live.yaml
+      register: applied
+      changed_when: "'created' in applied.stdout or 'configured' in applied.stdout"
+
+    - name: Wait until everything runs (the first time takes several minutes)
+      ansible.builtin.shell: |
+        set -eu
+        for deployment in $({{ kubectl }} get deployments -o name); do
+          {{ kubectl }} rollout status "$deployment" --timeout=10m
+        done
+      changed_when: false
+
+    - name: Install the command that manages the accounts
+      ansible.builtin.copy:
+        src: keycloak-admin.sh
+        dest: /usr/local/sbin/keycloak-admin
+        mode: "0750"
+
+    - name: Open the site with HTTPS
+      ansible.builtin.uri:
+        url: "https://{{ domain }}/"
+        validate_certs: "{{ check_certificate | default(true) }}"
+      register: site
+      until: site.status == 200
+      retries: 12
+      delay: 10
