@@ -9,7 +9,8 @@ A photo-sharing application made of microservices. It shows where photos were ta
 
 ```mermaid
 flowchart LR
-    user([Browser]) -->|HTTPS| gateway[API gateway]
+    user([Browser]) -->|HTTPS| caddy[Caddy]
+    caddy --> gateway[API gateway, APISIX]
     gateway --> keycloak[Keycloak]
     gateway --> frontend[Web page]
     gateway --> photographer[photographer-service]
@@ -38,6 +39,7 @@ flowchart LR
 - **Keycloak** manages the accounts and the passwords. The page uses the authorization code flow with PKCE.
 - **The gateway (APISIX)** checks the token of each API call: signature, expiry and audience. It then tells the services who the user is, and removes this header when a client tries to send it.
 - **The services** check what the user may do: only the owner of a gallery can change it.
+- **The network rules** of Kubernetes let each service receive calls only from the services that need it. Each service has its own database user.
 - The administration console of Keycloak is not reachable through the gateway.
 
 ## Run locally
@@ -80,4 +82,4 @@ GitHub Actions runs all these tests on each push and pull request ([`ci.yml`](.g
 
 ## Infrastructure
 
-The server on Azure is described as code: OpenTofu creates it and Ansible installs Kubernetes on it. See [`infra/`](infra/README.md).
+The server on Azure is described as code: OpenTofu creates it, then Ansible installs Kubernetes and deploys the application on it. See [`infra/`](infra/README.md) for the server and [`k8s/`](k8s/) for the application.
