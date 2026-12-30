@@ -6,7 +6,7 @@
 ![Kubernetes](https://img.shields.io/badge/Kubernetes-k3s-326CE5?logo=kubernetes&logoColor=white)
 ![OpenTofu](https://img.shields.io/badge/OpenTofu-Azure-7B42BC?logo=opentofu&logoColor=white)
 
-A photo-sharing application made of microservices, from the code to the cloud. It shows where photos were taken, and groups the ones that tell a similar story.
+A photo-sharing application made of microservices. It shows where photos were taken, and groups the ones that tell a similar story.
 
 *Academic project carried out at [IMT Atlantique](https://www.imt-atlantique.fr/en).*
 
