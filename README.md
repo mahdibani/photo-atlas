@@ -1,50 +1,84 @@
 # Photo Atlas
 
 [![CI](https://github.com/mahdibani/photo-atlas/actions/workflows/ci.yml/badge.svg)](https://github.com/mahdibani/photo-atlas/actions/workflows/ci.yml)
+![Python](https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white)
+![Go](https://img.shields.io/badge/Go-1.24-00ADD8?logo=go&logoColor=white)
+![Kubernetes](https://img.shields.io/badge/Kubernetes-k3s-326CE5?logo=kubernetes&logoColor=white)
+![OpenTofu](https://img.shields.io/badge/OpenTofu-Azure-7B42BC?logo=opentofu&logoColor=white)
 
-A photo-sharing application made of microservices. It shows where photos were taken and groups the ones that describe similar things.
+A photo-sharing application made of microservices, from the code to the cloud. It shows where photos were taken, and groups the ones that tell a similar story.
 
+![A gallery with eight photos, their places and their tags](docs/images/gallery.jpg)
+
+| Photos by country | Similar photos, in dark mode |
+|---|---|
+| ![Bar chart of the photos by country](docs/images/places.jpg) | ![Two photos of bridges at night in the same group](docs/images/similar.jpg) |
+
+> **Live demo on request.** The application runs on Azure with HTTPS. The server is started only when needed, to control its cost. To try the application at any time, [run it locally](#run-it-locally) with one command.
+
+## Highlights
+
+- **Six services** in Python, Go and JavaScript, which communicate with REST and gRPC.
+- **Groups photos by meaning, without an external AI service.** A small embedding model compares the descriptions: "Bridge at night" and "River at night" are in the same group.
+- **Security in depth.** Login with Keycloak, tokens checked by the gateway, permissions checked by the services, and network rules between them.
+- **Everything is code.** OpenTofu creates the server, Ansible configures it, and Kubernetes runs the application.
+- **Tested like a user.** The CI starts the whole application, and two users share photos in a real browser.
 
 ## Architecture
 
 ```mermaid
 flowchart LR
     user([Browser]) -->|HTTPS| caddy[Caddy]
-    caddy --> gateway[API gateway, APISIX]
-    gateway --> keycloak[Keycloak]
-    gateway --> frontend[Web page]
+    caddy --> gateway[API gateway<br>APISIX]
+    gateway --> frontend[frontend]
+    gateway --> keycloak[Keycloak] --> postgres[(PostgreSQL)]
     gateway --> photographer[photographer-service]
     gateway --> photo[photo-service]
     gateway --> analytics[analytics-service]
     photo -->|gRPC| tags[tags-service]
     photo --> photographer
-    analytics -->|HTTP| photographer
-    analytics -->|HTTP| photo
+    analytics --> photographer
+    analytics --> photo
     analytics -->|gRPC| location[location-service]
     photographer --> mongo[(MongoDB)]
     photo --> mongo
 ```
 
-| Service | API | Role |
+| Service | Built with | Role |
 |---|---|---|
-| `frontend` | Web page | Login, galleries, places and similar photos |
-| `location-service` | gRPC | Turns a text such as "Paris, France" into a city, a country and a continent, with an offline dataset |
-| `analytics-service` | REST | Statistics by place, and groups of photos with similar descriptions |
-| `photographer-service` | REST | Photographer profiles |
-| `photo-service` | REST | Photos and their attributes |
-| `tags-service` | gRPC | Tags of a photo |
+| [`frontend`](services/frontend/README.md) | JavaScript, nginx | Web page: galleries, places and similar photos |
+| [`photographer-service`](services/photographer-service/README.md) | Python, FastAPI, MongoDB | Photographer profiles |
+| [`photo-service`](services/photo-service/README.md) | Python, FastAPI, MongoDB | Photos and their descriptions |
+| [`tags-service`](services/tags-service/README.md) | Go, gRPC | Describes an image: shape, brightness, main colour |
+| [`location-service`](services/location-service/README.md) | Python, gRPC | Turns a text such as "Paris, France" into a city, a country and a continent, with an offline dataset |
+| [`analytics-service`](services/analytics-service/README.md) | Python, FastAPI, model2vec | Statistics by place, and groups of similar photos |
+
+The contracts are documented: [gRPC for the locations](docs/location-grpc.md) and [REST for the statistics](docs/analytics-rest.md).
+
+## Technical choices
+
+| Choice | Why |
+|---|---|
+| gRPC between internal services, REST for the browser | Typed contracts and fast calls inside, a simple API outside |
+| The gateway checks the identity, the services check the permissions | The gateway knows who the user is, but only the services know who owns a photo |
+| A small static embedding model instead of a large one | No GPU, no paid API, and about 110 MB of memory for the whole service |
+| An upload works without `tags-service` | A secondary service must not block the main feature |
+| k3s on one server instead of a managed cluster | A real Kubernetes that fits in 4 GB of memory and a small budget |
+| APISIX without a database | The routes are a file in Git, reviewed like the code |
 
 ## Security
 
-- **Keycloak** manages the accounts and the passwords. The page uses the authorization code flow with PKCE.
-- **The gateway (APISIX)** checks the token of each API call: signature, expiry and audience. It then tells the services who the user is, and removes this header when a client tries to send it.
-- **The services** check what the user may do: only the owner of a gallery can change it.
-- **The network rules** of Kubernetes let each service receive calls only from the services that need it. Each service has its own database user.
-- The administration console of Keycloak is not reachable through the gateway.
+- **Login.** Keycloak manages the accounts and the passwords. The page uses the authorization code flow with PKCE and keeps the token in memory only.
+- **Gateway.** It checks the signature, the expiry and the audience of each token. It removes identity headers sent by clients.
+- **Permissions.** Only the owner of a gallery can change it. A test tries to break this rule on each push.
+- **Network.** On Kubernetes, each service receives calls only from the services that need it, and each one has its own database user.
+- **Containers.** They do not run as root and have no special rights.
+- **Server.** Only ports 80 and 443 are public. SSH accepts one address and no password. The administration console of Keycloak is not public.
+- **Secrets.** There is no password in this repository: they are created on the server.
 
-## Run locally
+## Run it locally
 
-With Docker:
+You need Docker with about 4 GB of free memory.
 
 ```bash
 docker compose up -d --build --wait
@@ -56,30 +90,58 @@ Open http://localhost:8088 and create an account. No real email address is neede
 docker compose down   # add -v to delete the accounts and the photos too
 ```
 
-If a port is already used, choose another one with the variables `GATEWAY_PORT`, `PHOTOGRAPHER_PORT`, `PHOTO_PORT` or `ANALYTICS_PORT`.
+<details>
+<summary>API documentation and other ports</summary>
 
 The documentation of the APIs is on http://localhost:8001/docs (photographers), http://localhost:8002/docs (photos) and http://localhost:8003/docs (statistics). These ports skip the gateway and are open on your computer only.
 
+If a port is already used, choose another one with the variables `GATEWAY_PORT`, `PHOTOGRAPHER_PORT`, `PHOTO_PORT` or `ANALYTICS_PORT`.
+
+</details>
+
 ## Tests
 
+| Level | Command | What it checks |
+|---|---|---|
+| Services | `sh scripts/unit-tests.sh` | Each service alone, with a real MongoDB |
+| Integration | `sh scripts/smoke-test.sh` | The services together, without the gateway |
+| End to end | `pytest tests/e2e` | Two users in a real browser: login, photos, permissions |
+
+The last two need the application to be running. For the browser:
+
 ```bash
-sh scripts/unit-tests.sh          # each service alone, in Docker
-```
-
-Two more tests use the whole application. Start it first:
-
-```bash
-sh scripts/smoke-test.sh          # the services together, without the gateway
-
 pip install -r tests/e2e/requirements.txt
 playwright install chromium
-pytest tests/e2e                  # two users in a real browser
 ```
 
-## Continuous integration
+## CI and deployment
 
-GitHub Actions runs all these tests on each push and pull request ([`ci.yml`](.github/workflows/ci.yml)). On `main`, if they pass, it publishes the images that were just tested to the GitHub container registry. The version of an image is the identifier of the commit, so it is always possible to know which code is running.
+```mermaid
+flowchart LR
+    push([Push]) --> unit[Test each service]
+    push --> infra[Check the infrastructure files]
+    unit --> app[Start and test<br>the whole application]
+    infra --> app
+    app -->|main| images[Publish the<br>tested images]
+    images --> deploy[Deploy with Ansible]
+    deploy --> k3s[Kubernetes on Azure]
+```
 
-## Infrastructure
+[GitHub Actions](.github/workflows/ci.yml) publishes exactly the images that passed the tests. Their version is the identifier of the commit, so it is always possible to know which code is running, and to go back.
 
-The server on Azure is described as code: OpenTofu creates it, then Ansible installs Kubernetes and deploys the application on it. See [`infra/`](infra/README.md) for the server and [`k8s/`](k8s/) for the application.
+The deployment is one command. The server also stops by itself to save its cost: see [Infrastructure](infra/README.md).
+
+## Repository
+
+```
+services/    the six services, each with its tests and its documentation
+gateway/     routes and token checks (APISIX)
+keycloak/    configuration of the login
+k8s/         the application on Kubernetes
+infra/       the server: OpenTofu and Ansible
+tests/e2e/   tests in a real browser
+scripts/     tests of the services
+docs/        API contracts and screenshots
+```
+
+<sub>Photos in the screenshots: Isaak Dury, Johnny Lam, Linh Nguyen, Nicholas Swanson, Paul Jarvis, Vadim Sherbakov and Wojtek Witkowski, from Unsplash.</sub>
