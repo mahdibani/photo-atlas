@@ -77,3 +77,7 @@ pytest tests/e2e                  # two users in a real browser
 ## Continuous integration
 
 GitHub Actions runs all these tests on each push and pull request ([`ci.yml`](.github/workflows/ci.yml)). On `main`, if they pass, it publishes the images that were just tested to the GitHub container registry. The version of an image is the identifier of the commit, so it is always possible to know which code is running.
+
+## Infrastructure
+
+The server on Azure is described as code: OpenTofu creates it and Ansible installs Kubernetes on it. See [`infra/`](infra/README.md).
