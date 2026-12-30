@@ -1,0 +1,5 @@
+# Copy this file to terraform.tfvars, which is never committed.
+ssh_allowed_cidr = "203.0.113.7/32" # your public address
+
+# vm_size = "Standard_B2as_v2" # 8 GB of memory instead of 4
+# stop_at = null               # never stop the server
