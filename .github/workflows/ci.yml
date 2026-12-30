@@ -31,9 +31,30 @@ jobs:
           persist-credentials: false
       - run: sh scripts/unit-tests.sh ${{ matrix.service }}
 
+  infrastructure:
+    name: Check the infrastructure files
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: opentofu/setup-opentofu@a1320f892987e89d278cc92dc5adc984fb93aca4 # v2.0.2
+        with:
+          tofu_version: 1.13.13
+      - name: Check OpenTofu
+        working-directory: infra/tofu
+        run: |
+          tofu fmt -check -diff
+          tofu init -backend=false -lockfile=readonly
+          tofu validate
+      - name: Check Ansible
+        run: |
+          pipx run --spec ansible-core==2.20.0 ansible-playbook --syntax-check -i localhost, infra/ansible/playbook.yml
+
   application:
     name: Test the application and publish
-    needs: services
+    needs: [services, infrastructure]
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     permissions:
