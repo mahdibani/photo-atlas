@@ -105,6 +105,11 @@ resource "azurerm_linux_virtual_machine" "main" {
     public_key = file(pathexpand(var.ssh_public_key_file))
   }
 
+  identity {
+    type         = "UserAssigned"
+    identity_ids = [azurerm_user_assigned_identity.server.id]
+  }
+
   # Refuse a modified boot system.
   secure_boot_enabled = true
   vtpm_enabled        = true
@@ -123,15 +128,31 @@ resource "azurerm_linux_virtual_machine" "main" {
   }
 }
 
-resource "azurerm_dev_test_global_vm_shutdown_schedule" "main" {
-  count = var.stop_at == null ? 0 : 1
+# ---------- Automatic stop ----------
 
-  virtual_machine_id    = azurerm_linux_virtual_machine.main.id
-  location              = azurerm_resource_group.main.location
-  daily_recurrence_time = var.stop_at
-  timezone              = "Romance Standard Time" # Paris
+# The server stops itself every night (see infra/ansible). Turning it off from the
+# inside is not enough: Azure stops charging only when the server is "deallocated".
+# So the server gets an identity, which may do this one action, on itself only.
+resource "azurerm_user_assigned_identity" "server" {
+  name                = "${local.name}-server"
+  resource_group_name = azurerm_resource_group.main.name
+  location            = azurerm_resource_group.main.location
+}
 
-  notification_settings {
-    enabled = false
+resource "azurerm_role_definition" "stop" {
+  name              = "${local.name}-stop"
+  description       = "Stop the server"
+  scope             = azurerm_resource_group.main.id
+  assignable_scopes = [azurerm_resource_group.main.id]
+
+  permissions {
+    actions = ["Microsoft.Compute/virtualMachines/deallocate/action"]
   }
+}
+
+resource "azurerm_role_assignment" "stop" {
+  scope              = azurerm_linux_virtual_machine.main.id
+  role_definition_id = azurerm_role_definition.stop.role_definition_resource_id
+  principal_id       = azurerm_user_assigned_identity.server.principal_id
+  principal_type     = "ServicePrincipal"
 }

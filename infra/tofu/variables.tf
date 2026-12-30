@@ -25,14 +25,3 @@ variable "ssh_public_key_file" {
   type        = string
   default     = "~/.ssh/photo-atlas.pub"
 }
-
-variable "stop_at" {
-  description = "Stop the server every day at this time (HHMM, Paris) to save credit. null: never stop."
-  type        = string
-  default     = "2300"
-
-  validation {
-    condition     = var.stop_at == null || can(regex("^([01][0-9]|2[0-3])[0-5][0-9]$", var.stop_at))
-    error_message = "Write the time with four digits, for example 2300."
-  }
-}
